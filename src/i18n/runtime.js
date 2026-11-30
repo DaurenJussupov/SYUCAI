@@ -107,7 +107,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#language-control'))
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('#language-panel')?.hidden===false)closeLanguages(true)});
 export async function initializeTranslations(){
  new MutationObserver(records=>{if(records.some(r=>!r.target.parentElement?.closest('script,style')))schedule()}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
- try{const r=await fetch(`/i18n/manifest.json?v=${source.sourceHash}&seo=pages`,{cache:'no-cache'});if(r.ok){const data=await r.json();if(data.sourceHash===source.sourceHash)manifest=data}}catch{}
+ try{const r=await fetch(`/i18n/manifest.json?v=${source.sourceHash}&seo=pages`,{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(r.ok){const data=await r.json();if(data.sourceHash===source.sourceHash)manifest=data}}catch{}
  let saved;try{saved=localStorage.getItem('syucai.language')}catch{}
  const explicit=splitLocale(location.pathname).locale;if(explicit&&explicit!=='ru')await setLanguage(explicit);else if(!explicit&&saved&&languageByCode(saved)&&saved!=='ru')await setLanguage(saved);else schedule()
 }

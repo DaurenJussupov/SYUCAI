@@ -34,3 +34,20 @@ A read-only crawl of all 340 sitemap URLs found HTTP 200, self-referencing canon
 - **Alternate page with canonical:** query-string variants consolidate to clean public URLs. Russian-prefix/trailing-slash public variants and localized private-page aliases redirect to their normalized routes; private verification query parameters are preserved. The homepage aliases `/index` and `/index.html` redirect to `/`.
 
 After deployment, inspect affected **public** URLs in Search Console with the live test and compare Google's selected canonical with the declared one. Request reindexing for representative corrected public pages and validate fixes for applicable issues. Do not request indexing for private pages, intentional duplicates or truly missing pages. Search Console reports may retain the old crawl result until Google revisits the URL.
+
+### Search Console export reconciliation
+
+The six uploaded exports contain 53 distinct URLs, last crawled on 24–29 November, before the 30 November crawl-rendering fix. Checking their current responses found:
+
+| Reported exclusion | URLs | Current finding |
+| --- | ---: | --- |
+| noindex | 44 | All are translated blog articles, not private accounts. Every URL is now HTTP 200, indexable, self-canonical and present in the sitemap. |
+| Soft 404 | 4 | `/en/blog`, `/nl/blog` and the Spanish/German versions of a published master profile. These are real pages, all currently HTTP 200/indexable; the public APIs they need for rendering are now allowed in robots.txt. |
+| Blocked by robots.txt | 2 | `/account` and `/cabinet`: deliberate private-page exclusions. |
+| Alternate with canonical | 1 | The English version of the same published master. The current declared canonical is its own English URL. Author-written profile content remains in its original language; Google may independently consolidate similar pages. |
+| Google selected a different canonical | 1 | Russian Kyrgyzstan article, last crawled 25 November. Its current declared canonical is its own Russian URL. The export does not include Google's chosen canonical; inspect that separately if the issue remains after recrawl. |
+| Crawled, not indexed | 1 | A public PNG blog image, not an HTML article. |
+
+A read-only browser audit also recorded a startup defect: language-prefixed pages temporarily switched canonical to the Russian URL while JavaScript loaded the language catalog, then switched back. Startup now preserves the server-rendered language metadata until translation initialization is complete. Article metadata is updated when article content is available, rather than emitting a default Russian canonical during loading. Catalog manifest loading has a timeout, and calculator values typed before initialization are retained.
+
+Regression checks delay both catalog and article responses and require the canonical to remain stable. After publishing, start Search Console validation for **noindex** and **soft 404**, and use URL Inspection/live testing plus Request Indexing for the Russian Kyrgyzstan article and the English master profile. Keep the two cabinets excluded. Indexability checks and stable declared canonicals do not guarantee Google's indexing or canonical selection.

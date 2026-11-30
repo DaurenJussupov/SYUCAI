@@ -21,6 +21,7 @@ import '@fontsource-variable/manrope';
 import './style.css';
 import {calculateBirth,calculateName,parseBirthDate} from './calculations.js';
 const app=document.querySelector('#app');
+let started=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let leaveAccount=()=>{};
 let values={date:'',name:''},selectedCity=sessionStorage.getItem('city')||'',me=null,routeId=0;
@@ -49,7 +50,7 @@ function go(path,{allowBlankCalendar=false}={}){
  if(basePath(new URL(path,location.href).pathname)==='/calendar'){if(!allowBlankCalendar&&!calendarBirthIsValid())return;track('calendar_open')}
  path=localePath(path,currentLanguage());history.pushState({},'',path);render();window.scrollTo({top:0,behavior:'instant'});
 }
-document.addEventListener('click',e=>{const a=e.target.closest('a[data-link]');if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();go(a.getAttribute('href'),{allowBlankCalendar:a.hasAttribute('data-calendar-entry')})}});
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-link]');if(a&&started&&!e.metaKey&&!e.ctrlKey){e.preventDefault();go(a.getAttribute('href'),{allowBlankCalendar:a.hasAttribute('data-calendar-entry')})}});
 window.addEventListener('popstate',async()=>{if(publicRoute(location.pathname)){const desired=splitLocale(location.pathname).locale||'ru';if(desired!==currentLanguage())await setLanguage(desired)}render()});
 const link=(path,text,cls='')=>`<a data-link href="${localePath(path,currentLanguage())}" class="${cls}">${text}</a>`;
 function setMenu(open, restoreFocus = false) {
@@ -180,8 +181,17 @@ async function account(options={}){leaveAccount();leaveAccount=()=>{};shell('<p 
  }catch(e){if(routeId===current)shell(`<div class="empty-state"><h1>Кабинет временно недоступен</h1><p>${esc(e.message)}</p><button class="button" id="retry">Попробовать ещё раз</button></div>`,'page');document.querySelector('#retry')?.addEventListener('click',account)}}
 function privacy(){renderPrivacy({shell,link})}
 
-function render(){routeId++;leaveAccount();leaveCalendar();const path=basePath(location.pathname);document.title=({'/':'SYUCAI — расчёт по имени и дате рождения','/calendar':'Мой календарь — SYUCAI','/results':'Ваш расчёт — SYUCAI','/about':'О SYUCAI','/masters':'Найти мастера — SYUCAI','/account':'Кабинет мастера — SYUCAI','/account/support':'Поддержка — SYUCAI','/cabinet':'Личный кабинет — SYUCAI','/moderator':'Панель модератора — SYUCAI','/blog':'Блог SYUCAI','/verify-email':'Подтверждение email — SYUCAI','/privacy':'Политика конфиденциальности — SYUCAI'})[path]||'Мастер — SYUCAI';if(path==='/')home();else if(path==='/calendar')renderCalendar({shell,birthValue:values.date,onBirthChange:date=>values.date=date});else if(path==='/results')results();else if(path==='/about')about();else if(path==='/guide')shell(guideMarkup({t:translateText,link,esc}),'page');else if(path==='/masters')masters();else if(path==='/account')account();else if(path==='/account/support')renderMasterSupport({shell,api,esc,link,setCleanup:cleanup=>{leaveAccount();leaveAccount=cleanup}});else if(path==='/cabinet')renderMemberAccount({shell,api,esc,link,setCleanup:cleanup=>{leaveAccount();leaveAccount=cleanup}});else if(path==='/moderator')renderModerator({shell,api,esc,link});else if(path==='/blog'||path.startsWith('/blog/'))renderBlog({shell,api,esc,link,slug:path.split('/')[2]});else if(path==='/privacy')privacy();else if(path==='/verify-email')renderEmailVerification({shell,api,link});else if(path==='/admin')renderAdmin({shell,api,esc});else if(/^\/masters\/[a-f0-9-]+$/.test(path))master(path.split('/')[2]);else shell(`<div class="empty-state"><h1>Этой страницы пока нет</h1>${link('/','На главную','button')}</div>`,'page');updateSeo();analyticsPage()}
-render();
-initializeTranslations();
-initializeAnalytics();
-document.addEventListener('syucai:languagechange',()=>{const path=basePath(location.pathname);if(publicRoute(path))history.replaceState({},'',localePath(path,currentLanguage())+location.search);for(const a of document.querySelectorAll('a[data-link]')){const href=a.getAttribute('href');if(href?.startsWith('/'))a.href=localePath(href,currentLanguage())}updateSeo();refreshLocations()});
+function render(){routeId++;leaveAccount();leaveCalendar();const path=basePath(location.pathname);document.title=({'/':'SYUCAI — расчёт по имени и дате рождения','/calendar':'Мой календарь — SYUCAI','/results':'Ваш расчёт — SYUCAI','/about':'О SYUCAI','/masters':'Найти мастера — SYUCAI','/account':'Кабинет мастера — SYUCAI','/account/support':'Поддержка — SYUCAI','/cabinet':'Личный кабинет — SYUCAI','/moderator':'Панель модератора — SYUCAI','/blog':'Блог SYUCAI','/verify-email':'Подтверждение email — SYUCAI','/privacy':'Политика конфиденциальности — SYUCAI'})[path]||'Мастер — SYUCAI';if(path==='/')home();else if(path==='/calendar')renderCalendar({shell,birthValue:values.date,onBirthChange:date=>values.date=date});else if(path==='/results')results();else if(path==='/about')about();else if(path==='/guide')shell(guideMarkup({t:translateText,link,esc}),'page');else if(path==='/masters')masters();else if(path==='/account')account();else if(path==='/account/support')renderMasterSupport({shell,api,esc,link,setCleanup:cleanup=>{leaveAccount();leaveAccount=cleanup}});else if(path==='/cabinet')renderMemberAccount({shell,api,esc,link,setCleanup:cleanup=>{leaveAccount();leaveAccount=cleanup}});else if(path==='/moderator')renderModerator({shell,api,esc,link});else if(path==='/blog'||path.startsWith('/blog/'))renderBlog({shell,api,esc,link,slug:path.split('/')[2]});else if(path==='/privacy')privacy();else if(path==='/verify-email')renderEmailVerification({shell,api,link});else if(path==='/admin')renderAdmin({shell,api,esc});else if(/^\/masters\/[a-f0-9-]+$/.test(path))master(path.split('/')[2]);else shell(`<div class="empty-state"><h1>Этой страницы пока нет</h1>${link('/','На главную','button')}</div>`,'page');if(!path.startsWith('/blog/'))updateSeo();analyticsPage()}
+// Keep the server-rendered language and canonical until its catalog is loaded.
+async function start(){
+ await initializeTranslations();
+ const path=basePath(location.pathname);
+ if(publicRoute(path))history.replaceState({},'',localePath(path,currentLanguage())+location.search);
+ if(path==='/'){
+  values.date=(document.querySelector('#birth')?.value||'').replace(/^(\d{2})(\d{2})(\d{4})$/,'$1.$2.$3');
+  values.name=document.querySelector('#name')?.value||'';
+ }
+ started=true;render();initializeAnalytics();
+}
+document.addEventListener('syucai:languagechange',()=>{if(!started)return;const path=basePath(location.pathname);if(publicRoute(path))history.replaceState({},'',localePath(path,currentLanguage())+location.search);for(const a of document.querySelectorAll('a[data-link]')){const href=a.getAttribute('href');if(href?.startsWith('/'))a.href=localePath(href,currentLanguage())}if(!path.startsWith('/blog/'))updateSeo();refreshLocations()});
+start();
