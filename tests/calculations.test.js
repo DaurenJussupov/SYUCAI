@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateName,calculateBirth} from '../src/calculations.js';
+import {calculateName,calculateBirth,latinInputPattern} from '../src/calculations.js';
 import {cities,rankMasters,distance} from '../shared/cities.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -77,4 +77,22 @@ test('new calculator agrees with original HTML formulas and daily recommendation
    }
   }
  }
+});
+
+test('name punctuation preserves the entered characters while only Latin letters contribute to the sum',()=>{
+ const raw="A. B—C–D-E.'",result=calculateName(raw);
+ assert.equal(result.value,6);assert.equal(result.calc,'1 + 2 + 3 + 4 + 5 = 15 → 1 + 5 = 6');
+ assert.deepEqual(result.letters,[['A',1],['B',2],['C',3],['D',4],['E',5]]);
+ assert.equal(result.characters.map(([character])=>character).join(''),raw);
+ assert.deepEqual(result.characters.filter(([,value])=>value===null).map(([character])=>character),['.',' ','—','–','-','.',"'"]);
+ assert.equal(calculateName('An.na—').value,3);assert.equal(calculateName('An.na—').characters[1][0],'n');
+ for(const separator of ['.','-','‐','‑','‒','–','—','―','−']){
+  assert.equal(latinInputPattern.test('A'+separator+'B'),true,separator);
+  assert.equal(calculateName('A'+separator+'B').value,3,separator);
+ }
+});
+test('punctuation does not allow empty names, unsupported scripts, digits or overlong values',()=>{
+ for(const input of ['...','— - .',"'",'A1.B','A.Б','A/B','A&B','Émile.Co','A'.repeat(81)])assert.throws(()=>calculateName(input));
+ assert.equal(calculateName('A'+'.'.repeat(79)).value,1);
+ for(const input of ['A1.B','A.Б','A/B','A&B'])assert.equal(latinInputPattern.test(input),false,input);
 });

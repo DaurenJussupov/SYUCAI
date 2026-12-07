@@ -90,8 +90,10 @@ img { max-width: 100%; }
 .qualities p { font-size: 12px; margin: 0 0 14px; color: #6e6e78; }
 .qualities p:last-child { margin: 0; }
 .qualities b { display: block; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; margin-bottom: 5px; color: #555560; }
-.letter-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 20px 0; }
+.letter-row { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; margin: 20px 0; }
 .letter-row span { border: 1px solid var(--line); border-radius: 6px; min-width: 29px; padding: 7px; text-align: center; font-size: 12px; }
+.letter-row .letter-separator { border: 0; border-radius: 0; min-width: 0; padding: 7px 0; white-space: pre; }
+.letter-row .letter-space { width: 8px; padding: 0; }
 .letter-row small { display: block; color: #93939d; font-size: 9px; margin-top: 6px; }
 .tags { display: flex; gap: 5px; flex-wrap: wrap; margin: 20px 0; }
 .tags span { padding: 6px 9px; background: #f5f5f7; border-radius: 5px; font-size: 10px; color: #777782; }

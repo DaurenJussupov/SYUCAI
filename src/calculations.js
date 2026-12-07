@@ -1,6 +1,7 @@
 import birth from './birth-data.json' with {type:'json'};
 import name from './name-data.json' with {type:'json'};
-export const latinPattern = /^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$/;
+export const latinInputPattern = /^[A-Za-z .'\-\u2010-\u2015\u2212]*$/u;
+export const latinPattern = /^(?=.*[A-Za-z])[A-Za-z .'\-\u2010-\u2015\u2212]+$/u;
 export function reduce(digits){
  let n=digits.reduce((a,b)=>a+b,0), steps=[`${digits.join(' + ')} = ${n}`];
  while(n>9){const d=String(n).split('').map(Number);n=d.reduce((a,b)=>a+b,0);steps.push(`${d.join(' + ')} = ${n}`)}
@@ -10,7 +11,7 @@ export function calculateName(raw){
  const text=raw.trim();if(!latinPattern.test(text)||text.length>80)throw Error('Use Latin letters · Используйте латинский алфавит');
  const letters=[...text.toUpperCase()].filter(c=>name.MAP[c]);
  const result=reduce(letters.map(c=>name.MAP[c]));
- return {...result,data:name.ENERGY[result.value],letters:letters.map(c=>[c,name.MAP[c]])};
+ return {...result,data:name.ENERGY[result.value],letters:letters.map(c=>[c,name.MAP[c]]),characters:[...text].map(c=>[c,name.MAP[c.toUpperCase()]??null])};
 }
 export function parseBirthDate(value,now=new Date()){
  const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);if(!m)throw Error('Введите дату в формате ДД.ММ.ГГГГ');

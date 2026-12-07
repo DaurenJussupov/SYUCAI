@@ -19,7 +19,7 @@ import {renderCalendar, leaveCalendar} from './calendar.js';
 import {mountLanguagePicker, initializeTranslations, translateDocument, translateText, translateGeneratedValue, currentLanguage,setLanguage} from './i18n/runtime.js';
 import '@fontsource-variable/manrope';
 import './style.css';
-import {calculateBirth,calculateName,parseBirthDate} from './calculations.js';
+import {calculateBirth,calculateName,parseBirthDate,latinInputPattern} from './calculations.js';
 const app=document.querySelector('#app');
 let started=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -93,7 +93,7 @@ function home() {
  });
  name.addEventListener('input', () => {
   values.name = name.value;
-  const invalid = name.value && !/^[A-Za-z '\-]*$/.test(name.value);
+  const invalid = name.value && !latinInputPattern.test(name.value);
   document.querySelector('#name-error').textContent = invalid ? 'Use Latin letters · Используйте латинский алфавит' : '';
   name.setAttribute('aria-invalid', String(!!invalid));
  });
@@ -136,7 +136,7 @@ function results() {
  const daySummary = birth ? `<section class="day-summary" aria-label="Мой календарь"><dl class="day-summary-values">${[['personal','Личный день',birth.personalDay.value],['general','Общий день',birth.generalDay.value],['year','Личный год',birth.personalYear],['month','Личный месяц',birth.personalMonth]].map(([kind,label,value])=>`<div><dt>${label}</dt><dd data-day-value="${kind}">${value}</dd></div>`).join('')}</dl><div class="day-summary-details"><p>Подробнее в Моём календаре</p>${link('/calendar','МОЙ КАЛЕНДАРЬ','button secondary')}</div></section>` : '';
  const consciousness = birth ? resultCard(birth.consciousness.value, 'Число сознания', birth.consciousness.data.name, `<p class="calc">${esc(birth.consciousness.calc)}</p><p class="intro">Рождённые ${esc(birth.consciousness.data.days)} числа</p><div class="qualities"><p><b>В плюсе</b>${esc(birth.consciousness.data.plus)}</p><p><b>В минусе</b>${esc(birth.consciousness.data.minus)}</p></div>${sections(birth.consciousness.data.sections)}`, 'consciousness') : '';
  const mission = birth ? resultCard(birth.mission.value, 'Число миссии', birth.mission.data.name, `<p class="calc">${esc(birth.mission.calc)}</p><p class="intro">${esc(birth.mission.data.text)}</p>${sections(birth.mission.data.sections)}`, 'mission') : '';
- const nameCard = name ? resultCard(name.value, 'Число имени', name.data.title, `<p class="calc">${esc(name.calc)}</p><div class="letter-row">${name.letters.map(([c,n]) => `<span>${c}<small>${n}</small></span>`).join('')}</div><p class="intro">${esc(name.data.summary)}</p><div class="tags">${name.data.keys.map(k => `<span>${esc(k)}</span>`).join('')}</div>${sections(name.data.sections)}<details><summary>Классическая трактовка <span>+</span></summary><p>Планета: ${esc(name.data.classic.planet)}. Дни: ${esc(name.data.classic.days)}.</p><p>В плюсе: ${esc(name.data.classic.plus)}</p><p>В минусе: ${esc(name.data.classic.minus)}</p><p>${esc(name.data.classic.mission)}</p></details>`, 'name') : '';
+ const nameCard = name ? resultCard(name.value, 'Число имени', name.data.title, `<p class="calc">${esc(name.calc)}</p><div class="letter-row" dir="ltr" data-i18n-skip>${name.characters.map(([c,n]) => n===null?`<span class="letter-separator${c===' '?' letter-space':''}">${esc(c)}</span>`:`<span>${esc(c)}<small>${n}</small></span>`).join('')}</div><p class="intro">${esc(name.data.summary)}</p><div class="tags">${name.data.keys.map(k => `<span>${esc(k)}</span>`).join('')}</div>${sections(name.data.sections)}<details><summary>Классическая трактовка <span>+</span></summary><p>Планета: ${esc(name.data.classic.planet)}. Дни: ${esc(name.data.classic.days)}.</p><p>В плюсе: ${esc(name.data.classic.plus)}</p><p>В минусе: ${esc(name.data.classic.minus)}</p><p>${esc(name.data.classic.mission)}</p></details>`, 'name') : '';
  shell(`<div class="page-head"><button class="text-button" id="edit">← Изменить данные</button><h1>Результаты расчёта</h1><p>${esc([values.name,values.date].filter(Boolean).join(' · '))}</p></div><section class="energy-results" aria-label="${birth ? 'Ваши энергии' : 'Число имени'}">${birth ? '<div class="section-heading"><h2>Ваши энергии</h2></div>' : ''}<div class="result-grid energy-grid ${birth && name ? 'three' : ''}">${consciousness}${mission}${nameCard}</div></section>${daySummary}`, 'page results');
  document.querySelector('#edit').onclick = () => go('/');
 }
