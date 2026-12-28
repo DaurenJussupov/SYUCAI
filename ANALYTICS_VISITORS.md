@@ -1,0 +1,9 @@
+# Website analytics: visitors and retention
+
+Migration `0021_analytics_visitors.sql` is additive. Existing `analytics_events` stay unchanged with a NULL visitor_id. Apply D1 migrations before deploying the Worker; never backfill IDs from session IDs, IPs or personal data.
+
+- A consented browser receives a random UUID in first-party local storage. The UUID is sent only on page views to our own Worker, not to Google Analytics. It isn't linked to accounts. Withdrawal removes the local identifier; an ID expires after 90 days without page views. The existing scheduled cleanup keeps raw events for 90 days and removes visitor rows after 90 days of inactivity.
+- Unique visitors are distinct identified browsers with a page view in the selected window. New visitors were first observed in that window. Returning visitors had a page view in a session other than their first session, or on a later GMT+5 calendar day. New and returning may overlap; neither means unique people across devices.
+- Retention 7 and 30 days are cumulative: percentage of new identified visitors with a page view on local calendar days 1–7 or 1–30 after their first day. Only fully observed acquisition cohorts from the last 90 days qualify. The dashboard shows the cohort numerator and denominator, independent of the page's period selector. No eligible cohort is shown as a dash, never as 0%.
+- The old view/session metrics remain available. Coverage is shown as identified views over total page views. New counts begin after deployment; historical traffic cannot be deduplicated retroactively.
+- To verify: `npm test` and `SYUCAI_SKIP_REMOTE_SETUP=1 npm run build`; then `SYUCAI_SKIP_REMOTE_SETUP=1 npx playwright test tests/browser/admin-analytics.spec.js` in a supported local runtime. Never run the production migration against a test database or modify the live admin data to simulate traffic.
