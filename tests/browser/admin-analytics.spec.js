@@ -25,3 +25,36 @@ test('analytics and Google load only with consent, exclude input values, and sto
  await page.locator('[data-analytics-settings]').click();await page.locator('[data-consent=no]').click();const count=events.length;await page.getByRole('button',{name:'Изменить данные'}).click();await expect(page.locator('#calculator')).toBeVisible();expect(events.length).toBe(count);expect(await page.evaluate(()=>window['ga-disable-G-TEST123456'])).toBe(true);
  await page.goto('/admin');expect(events.length).toBe(count);await page.request.put('/api/admin/settings',{headers:admin,data:{measurementId:'',propertyId:''}});
 });
+
+test('consented unique visitor persists across independently opened tabs; opt-out clears it and admin reports retention',async({browser})=>{
+ const ctx=await browser.newContext(),first=await ctx.newPage(),requests=[];
+ const capture=page=>page.on('request',r=>{if(r.url().endsWith('/api/events'))requests.push(r.postDataJSON())});
+ capture(first);await first.goto(origin+'/');
+ await expect(first.locator('#analytics-consent')).toBeVisible();
+ expect(await first.evaluate(()=>localStorage.getItem('syucai-analytics-visitor'))).toBeNull();
+ await first.locator('[data-consent=yes]').click();
+ await expect.poll(()=>requests.filter(r=>r.event==='page_view'&&r.visitor).length).toBe(1);
+ let firstView=requests.find(r=>r.event==='page_view'&&r.visitor);
+ const second=await ctx.newPage();capture(second);await second.goto(origin+'/');
+ await expect.poll(()=>requests.filter(r=>r.event==='page_view'&&r.visitor===firstView.visitor).length).toBe(2);
+ const secondView=requests.filter(r=>r.event==='page_view'&&r.visitor===firstView.visitor).at(-1);
+ expect(secondView.session).not.toBe(firstView.session);
+ await second.reload();
+ await expect.poll(()=>requests.filter(r=>r.event==='page_view'&&r.visitor===firstView.visitor).length).toBe(3);
+ expect(requests.filter(r=>r.event==='page_view'&&r.visitor===firstView.visitor).at(-1).session).toBe(secondView.session);
+ await second.locator('[data-analytics-settings]').click();await second.locator('[data-consent=no]').click();
+ expect(await second.evaluate(()=>localStorage.getItem('syucai-analytics-visitor'))).toBeNull();
+ await second.locator('[data-analytics-settings]').click();await second.locator('[data-consent=yes]').click();
+ await expect.poll(()=>requests.filter(r=>r.event==='page_view'&&r.visitor&&r.visitor!==firstView.visitor).length).toBeGreaterThan(0);
+ const adminCtx=await browser.newContext(),manager=await adminCtx.newPage();
+ await manager.goto(origin+'/admin');await manager.locator('#admin-token').fill('local-test-admin');await manager.getByRole('button',{name:'Открыть анкеты'}).click();
+ await manager.getByRole('button',{name:'Аналитика',exact:true}).click();
+ await expect(manager.locator('#admin-content')).toContainText('Уникальные пользователи');
+ await expect(manager.locator('#admin-content')).toContainText('Новые посетители');
+ await expect(manager.locator('#admin-content')).toContainText('Вернувшиеся посетители');
+ await expect(manager.locator('#admin-content')).toContainText('Retention 7 дней');
+ await expect(manager.locator('#admin-content')).toContainText('Retention 30 дней');
+ await manager.setViewportSize({width:390,height:844});
+ expect(await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await ctx.close();await adminCtx.close();
+});
