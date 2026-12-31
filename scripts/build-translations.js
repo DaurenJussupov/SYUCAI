@@ -92,6 +92,10 @@ export async function buildTranslations({root=process.cwd(),request=fetch,pause=
  const output=resolve(root,'dist/i18n');await mkdir(output,{recursive:true});
  const manifest={sourceHash:source.sourceHash,generatedAt:new Date().toISOString(),languages:{ru:{status:'ready'}}};
  const overridden=new Set(),seeds=new Map();
+ // Small reviewed copy overrides supplement the unchanged complete translation
+ // caches. They remain subject to the same exact-source and placeholder validation.
+ let copyOverrides={};try{copyOverrides=JSON.parse(await readFile(resolve(root,'translations/placement-overrides.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+
  for(const language of languageList.filter(l=>l.code!=='ru')){
   let raw;try{raw=await readFile(resolve(root,`translations/${language.code}.json`),'utf8')}catch(e){if(e.code!=='ENOENT')throw e}
   if(raw){const catalog=JSON.parse(raw);if(!validCatalog(catalog,source,language.code))throw Error(`Reviewed catalog ${language.code} is incomplete or stale. Update it before publishing.`);
@@ -99,6 +103,8 @@ export async function buildTranslations({root=process.cwd(),request=fetch,pause=
   }
   // Optional checked-in machine cache, separate from strictly reviewed overrides.
   try{const cache=JSON.parse(await readFile(resolve(root,`translations/cache/${language.code}.json`),'utf8'));seeds.set(language.code,catalogTranslations(cache,source,language.code))}catch(error){if(error.code!=='ENOENT')throw error}
+  const reviewed=catalogTranslations({locale:language.code,translations:copyOverrides[language.code]||{}},source,language.code);
+  if(Object.keys(reviewed).length)seeds.set(language.code,{...(seeds.get(language.code)||{}),...reviewed});
  }
  async function save(language,translations){
   const state=catalogState({locale:language.code,translations},source,language.code);

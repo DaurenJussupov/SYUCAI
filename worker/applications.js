@@ -11,9 +11,17 @@ export async function applicationList(e,url,{admin=true}={}){
  const masterIds=rows.filter(r=>r.registration_type==='master').map(r=>r.id),files=masterIds.length?(await e.DB.prepare(`SELECT id,account_id,kind,mime,name FROM files WHERE account_id IN (${masterIds.map(()=>'?').join(',')})`).bind(...masterIds).all()).results:[];
  for(const row of rows){row.overdue_rework=!!row.can_delete;row.can_delete=!!row.can_delete||admin&&row.application_status==='rejected'&&!row.archived_at;row.files=row.registration_type==='master'?files.filter(f=>f.account_id===row.id):[];if(row.draft){try{row.draft=JSON.parse(row.draft)}catch{row.draft=null}}if(row.registration_type==='user')row.name=[row.display_name,row.last_name].filter(Boolean).join(' ')}
  const counts=(await e.DB.prepare('SELECT '+group+' section,COUNT(*) n'+from+' WHERE '+where+' GROUP BY 1').bind(...args).all()).results;
- return {applications:rows,total:section==='all'?counts.reduce((n,c)=>n+c.n,0):counts.find(c=>c.section===section)?.n||0,counts:Object.fromEntries(counts.map(c=>[c.section,c.n])),offset,type,section};
+ let lifetimePlacement;
+ if(admin){
+  const grants=(await e.DB.prepare("SELECT f.position,g.email FROM master_lifetime_grants f JOIN account_registrations g ON g.account_id=f.account_id AND g.registration_type='master'").all()).results;
+  const awarded=await e.DB.prepare('SELECT COUNT(*) n FROM master_lifetime_grants').first();
+  const byEmail=new Map(grants.map(g=>[g.email.toLowerCase(),g.position]));
+  for(const row of rows)if(row.registration_type==='master')row.lifetime_placement=byEmail.get(row.email.toLowerCase())||null;
+  lifetimePlacement={awarded:awarded.n,limit:100};
+ }
+ return {applications:rows,total:section==='all'?counts.reduce((n,c)=>n+c.n,0):counts.find(c=>c.section===section)?.n||0,counts:Object.fromEntries(counts.map(c=>[c.section,c.n])),offset,type,section,...(lifetimePlacement?{lifetimePlacement}:{})};
 }
-async function masterReady(e,id){const p=await e.DB.prepare('SELECT photo FROM profiles WHERE id=?').bind(id).first();if(!p)fail('Мастер ещё не отправил анкету');const photo=p.photo&&await e.DB.prepare("SELECT id FROM files WHERE id=? AND account_id=? AND kind='photo'").bind(p.photo,id).first(),documents=await e.DB.prepare("SELECT COUNT(*) n FROM files WHERE account_id=? AND kind='document'").bind(id).first();if(!photo||!documents.n)fail('Для публикации нужны фото и диплом');return p}
+async function masterReady(e,id){const p=await e.DB.prepare('SELECT photo FROM profiles WHERE id=?').bind(id).first();if(!p)fail('Мастер ещё не отправил анкету');const photo=p.photo&&await e.DB.prepare("SELECT id FROM files WHERE id=? AND account_id=? AND kind='photo'").bind(p.photo,id).first();if(!photo)fail('Загрузите фотографию профиля');return p}
 export async function moderateApplication(e,data,actor={id:'admin'}){
  const {id,action}=data||{},type=data.registrationType||'master';if(typeof id!=='string'||!['master','user'].includes(type)||!['approve','reject','archive','restore','delete'].includes(action))fail('Проверьте действие с анкетой');
  const g=await e.DB.prepare('SELECT * FROM account_registrations WHERE account_id=? AND registration_type=? AND deleted_at IS NULL').bind(id,type).first();if(!g)fail('Анкета не найдена',404);
