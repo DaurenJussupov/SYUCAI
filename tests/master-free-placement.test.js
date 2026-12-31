@@ -26,12 +26,12 @@ test('first 100 distinct master accounts have durable numbered grants, users nev
 });
 test('migration backfills original registration chronology, including deleted master entitlements',async()=>{
  const e=database();try{
-  e.sqlite.exec('DROP TRIGGER master_lifetime_insert; DROP TRIGGER master_lifetime_email; DROP TABLE master_lifetime_grants;');
+  e.sqlite.exec('DROP TRIGGER master_lifetime_insert; DROP TRIGGER master_lifetime_email; DROP TRIGGER master_lifetime_excluded; DROP TABLE master_lifetime_exclusions; DROP TABLE master_lifetime_grants;');
   const a=await create(e,'a@example.test'),b=await create(e,'b@example.test'),c=await create(e,'c@example.test','user');
   e.sqlite.prepare("UPDATE account_registrations SET created_at='2026-11-12 00:00:00' WHERE account_id=?").run(a.id);
   e.sqlite.prepare("UPDATE account_registrations SET created_at='2026-11-10 00:00:00',deleted_at='2026-11-20 00:00:00' WHERE account_id=?").run(b.id);
   e.sqlite.prepare("UPDATE account_registrations SET created_at='2026-11-01 00:00:00' WHERE account_id=?").run(c.id);
-  e.sqlite.exec(readFileSync('migrations/0022_master_lifetime_placement.sql','utf8'));
+  e.sqlite.exec(readFileSync('migrations/0022_master_lifetime_placement.sql','utf8'));e.sqlite.exec(readFileSync('migrations/0023_master_lifetime_exclusions.sql','utf8'));
   assert.deepEqual(grants(e).map(g=>g.account_id),[b.id,a.id]);
  }finally{e.close()}
 });
@@ -77,4 +77,38 @@ test('all 33 foreign-language catalogs contain the new placement messages and no
   for(const key of keys){assert.ok(catalog.translations[key],locale+': '+key);assert.notEqual(catalog.translations[key],key);}
   assert.ok(!Object.keys(catalog.translations).some(s=>/Стандартные условия: первые 3 месяца|Стоимость и условия размещения доступны в кабинете мастера после регистрации/.test(s)));
  }
+});
+
+test('administrator excludes only explicitly confirmed retired service registration; real grants and accounts remain, freed slot can be used',async()=>{
+ const e=database();try{
+  const a=await create(e,'real1@example.test'),t=await create(e,'test@example.test'),d=await create(e,'owner@example.test'),b=await create(e,'real2@example.test'),c=await create(e,'real3@example.test');
+  const retire=id=>e.sqlite.prepare("UPDATE account_registrations SET deleted_at=CURRENT_TIMESTAMP WHERE account_id=? AND registration_type='master'").run(id);
+  retire(t.id);retire(d.id);
+  const req=async(data,authorized=true)=>worker.fetch(new Request('https://syucai.test/api/admin/lifetime-placement/exclude',{method:'POST',headers:{Origin:'https://syucai.test','Content-Type':'application/json',...(authorized?{Authorization:'Bearer local-only-key'}:{})},body:JSON.stringify(data)}),{...e,ADMIN_TOKEN:'local-only-key'});
+  const first=await list(e);assert.equal(first.lifetimePlacement.retired.length,2);assert.equal((await list(e,false)).lifetimePlacement,undefined);
+  assert.equal((await req({accountId:t.id,position:2,confirmed:true},false)).status,401);
+  assert.equal((await req({accountId:t.id,position:2,confirmed:false})).status,400);
+  assert.equal((await req({accountId:b.id,position:4,confirmed:true})).status,409);
+  assert.equal((await req({accountId:t.id,position:3,confirmed:true})).status,409);
+  assert.equal((await req({accountId:t.id,position:2,confirmed:true})).status,200);
+  assert.equal((await req({accountId:d.id,position:3,confirmed:true})).status,200);
+  assert.deepEqual(grants(e).map(g=>g.account_id),[a.id,b.id,c.id]);
+  assert.equal(e.sqlite.prepare('SELECT COUNT(*) n FROM accounts').get().n,5);
+  assert.equal(e.sqlite.prepare('SELECT COUNT(*) n FROM master_lifetime_exclusions').get().n,2);
+  assert.equal((await req({accountId:t.id,position:2,confirmed:true})).status,409);
+  await create(e,'test@example.test');assert.equal(grants(e).length,3);
+  const next=await create(e,'real4@example.test');assert.equal(grants(e).find(g=>g.account_id===next.id).position,2);
+  assert.equal(grants(e).find(g=>g.account_id===c.id).position,5);
+ }finally{e.close()}
+});
+test('when all 100 slots were occupied, a freed test slot goes to the earliest unawarded registration',async()=>{
+ const e=database();try{
+  const first=await create(e,'retired@example.test');
+  for(let i=2;i<=100;i++)await create(e,'real'+i+'@example.test');
+  const wait=await create(e,'wait101@example.test');await create(e,'wait102@example.test');
+  e.sqlite.prepare("UPDATE account_registrations SET created_at='2026-11-10 00:00:00' WHERE account_id=? AND registration_type='master'").run(wait.id);
+  e.sqlite.prepare("UPDATE account_registrations SET deleted_at=CURRENT_TIMESTAMP WHERE account_id=? AND registration_type='master'").run(first.id);
+  const result=await worker.fetch(new Request('https://syucai.test/api/admin/lifetime-placement/exclude',{method:'POST',headers:{Origin:'https://syucai.test','Content-Type':'application/json',Authorization:'Bearer local-only-key'},body:JSON.stringify({accountId:first.id,position:1,confirmed:true})}),{...e,ADMIN_TOKEN:'local-only-key'});
+  assert.equal(result.status,200);assert.equal(grants(e).length,100);assert.equal(grants(e).find(x=>x.position===1).account_id,wait.id);
+ }finally{e.close()}
 });

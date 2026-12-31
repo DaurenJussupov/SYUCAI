@@ -17,9 +17,21 @@ export async function applicationList(e,url,{admin=true}={}){
   const awarded=await e.DB.prepare('SELECT COUNT(*) n FROM master_lifetime_grants').first();
   const byEmail=new Map(grants.map(g=>[g.email.toLowerCase(),g.position]));
   for(const row of rows)if(row.registration_type==='master')row.lifetime_placement=byEmail.get(row.email.toLowerCase())||null;
-  lifetimePlacement={awarded:awarded.n,limit:100};
+  const retired=(await e.DB.prepare("SELECT f.position,f.account_id,f.registered_at,g.email,g.display_name,g.last_name FROM master_lifetime_grants f JOIN account_registrations g ON g.account_id=f.account_id AND g.registration_type='master' WHERE NOT EXISTS(SELECT 1 FROM account_registrations live WHERE live.registration_type='master' AND live.deleted_at IS NULL AND live.email=g.email COLLATE NOCASE) ORDER BY f.position").all()).results;
+  lifetimePlacement={awarded:awarded.n,limit:100,...(retired.length?{retired}: {})};
  }
  return {applications:rows,total:section==='all'?counts.reduce((n,c)=>n+c.n,0):counts.find(c=>c.section===section)?.n||0,counts:Object.fromEntries(counts.map(c=>[c.section,c.n])),offset,type,section,...(lifetimePlacement?{lifetimePlacement}:{})};
+}
+// Administrator-only, explicit service-account exclusion. A current registration
+// (even if archived) cannot lose a grant. Recheck the slot and account in one SQL
+// statement to prevent stale selection; the trigger frees only that exact slot.
+export async function excludeLifetimePlacement(e,data){
+ const {accountId,position,confirmed}=data||{};
+ if(typeof accountId!=='string'||!Number.isInteger(position)||position<1||position>100||confirmed!==true)fail('Проверьте действие с анкетой');
+ const row=await e.DB.prepare("INSERT INTO master_lifetime_exclusions(account_id,old_position) SELECT f.account_id,f.position FROM master_lifetime_grants f JOIN account_registrations g ON g.account_id=f.account_id AND g.registration_type='master' WHERE f.account_id=? AND f.position=? AND NOT EXISTS(SELECT 1 FROM account_registrations live WHERE live.registration_type='master' AND live.deleted_at IS NULL AND live.email=g.email COLLATE NOCASE) RETURNING account_id").bind(accountId,position).first();
+ if(!row)fail('Статус анкеты изменился. Обновите список.',409);
+ await audit(e,'lifetime_placement_excluded',accountId+':'+position);
+ return {ok:true};
 }
 async function masterReady(e,id){const p=await e.DB.prepare('SELECT photo FROM profiles WHERE id=?').bind(id).first();if(!p)fail('Мастер ещё не отправил анкету');const photo=p.photo&&await e.DB.prepare("SELECT id FROM files WHERE id=? AND account_id=? AND kind='photo'").bind(p.photo,id).first();if(!photo)fail('Загрузите фотографию профиля');return p}
 export async function moderateApplication(e,data,actor={id:'admin'}){
