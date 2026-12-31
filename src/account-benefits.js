@@ -8,8 +8,8 @@ export function dateMarkup(value){
  const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
  return `<time datetime="${key}">${new Intl.DateTimeFormat(currentLanguage(),{day:'numeric',month:'long',year:'numeric'}).format(date)}</time>`;
 }
-export function membershipNotice(trial){
- return `<section class="membership-notice" aria-labelledby="membership-title"><h2 id="membership-title">Условия размещения для мастеров</h2><p>Стандартные условия: первые 3 месяца — бесплатно; с 4-го по 6-й месяц — 3 000 ₸ в месяц. С 7-го месяца — 5 000 ₸ в месяц или 48 000 ₸ за год при единовременной оплате (скидка 20%).</p><p>Для мастеров, зарегистрировавшихся до 21 февраля 2027 года включительно: первые 3 месяца — бесплатно, затем 12 месяцев — по 3 000 ₸ в месяц или 28 800 ₸ за год при единовременной оплате (скидка 20%). После льготного периода действует стандартный тариф.</p>${trial?`<p class="membership-period">${trial.active?'Пробный период действует до':'Пробный период завершён'} ${dateMarkup(trial.endsAt)}</p>`:''}</section>`;
+export function membershipNotice(lifetimePlacement){
+ return `<section class="membership-notice" aria-labelledby="membership-title"><h2 id="membership-title">Условия размещения для мастеров</h2><p>В настоящее время размещение профиля мастера на платформе SYUCAI бесплатно. Если условия размещения изменятся, мы заранее уведомим Вас.</p>${lifetimePlacement?'<p class="membership-period">Вы вошли в число первых 100 зарегистрированных мастеров. Для Вас размещение профиля бесплатно пожизненно.</p>':''}</section>`;
 }
 export function mountPromotionPanel({api,profile,promotions=[],esc}){
  const root=document.querySelector('#promotion-management');if(!root)return;
