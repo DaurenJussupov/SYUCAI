@@ -1,3 +1,4 @@
+import {alertSettings,saveAlertSettings,sendTestAlert} from './master-registration-alerts.js';
 import {applicationList,moderateApplication,excludeLifetimePlacement} from './applications.js';
 import {configureContactSheet,queueAllContacts,processContacts} from './google-contacts.js';
 import {handleCommunityAdmin,listReviewQueue,moderateReview} from './community.js';
@@ -27,6 +28,9 @@ export async function handleAdmin(r,e,{body,limit}){
  if(path==='/api/admin/lifetime-placement/exclude'&&method==='POST')return json(await excludeLifetimePlacement(e,await body(r)));
  if(path==='/api/admin/reviews'&&method==='GET')return json({reviews:await listReviewQueue(e)});
  if(path==='/api/admin/reviews'&&method==='POST')return json(await moderateReview(e,await body(r),{id:'admin',admin:true}));
+ if(path==='/api/admin/master-alerts'&&method==='GET')return json(await alertSettings(e));
+ if(path==='/api/admin/master-alerts'&&method==='PUT')return json(await saveAlertSettings(e,(await body(r)).recipient));
+ if(path==='/api/admin/master-alerts/test'&&method==='POST'){await limit(r,e,'master-alert-test',3);return json(await sendTestAlert(e))}
  if(path==='/api/admin/settings'&&method==='GET')return json({email:{configured:emailConfigured(e),from:emailSender(e),siteUrl:emailSite(e)},google:{configured:googleConfigured(e),connected:!!await getSetting(e,'google_tokens'),folder:await getSetting(e,'google_folder_id'),sheet:await getSetting(e,'google_sheet_id'),contactsSheet:await getSetting(e,'google_contacts_sheet_id')},measurementId:await getSetting(e,'ga_measurement_id')||e.GA_MEASUREMENT_ID||'',propertyId:await getSetting(e,'ga_property_id'),redirectUri:new URL('/api/admin/google/callback',r.url).href,contactSync:(await e.DB.prepare('SELECT status,COUNT(*) count FROM contact_sync_jobs GROUP BY status').all()).results,contactErrors:(await e.DB.prepare("SELECT last_error FROM contact_sync_jobs WHERE status='error' ORDER BY updated_at DESC LIMIT 3").all()).results,sync:(await e.DB.prepare('SELECT status,COUNT(*) count FROM sync_jobs GROUP BY status').all()).results});
  if(path==='/api/admin/settings'&&method==='PUT'){
   const b=await body(r),measurement=String(b.measurementId||'').trim().toUpperCase(),property=String(b.propertyId||'').trim();
